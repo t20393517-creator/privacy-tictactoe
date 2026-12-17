@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Крестики-нолики</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; font-family: 'Segoe UI', system-ui, sans-serif; background: linear-gradient(160deg, #1e3c72 0%, #2a5298 50%, #1e3c72 100%); color: #fff; overflow: hidden; user-select: none; }
+  #app { height: 100%; max-width: 500px; margin: 0 auto; display: flex; flex-direction: column; position: relative; }
+  .splash { position: fixed; inset: 0; z-index: 2000; background: linear-gradient(135deg,#1e3c72 0%,#2a5298 50%,#1e3c72 100%); display: flex; align-items: center; justify-content: center; flex-direction: column; transition: opacity .6s ease; }
+  .splash.hide { opacity: 0; pointer-events: none; }
+  .splash-logo { font-size: 80px; margin-bottom: 16px; animation: splashBounce 1.5s ease-in-out infinite; }
+  .splash-title { font-size: 28px; font-weight: 800; color: #ffd700; text-shadow: 0 0 30px rgba(255,215,0,.8); }
+  .splash-sub { font-size: 14px; color: #e0e8ff; opacity: .9; margin-top: 8px; }
+  @keyframes splashBounce { 0%,100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-16px) scale(1.1); } }
+  .game { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 12px; overflow-y: auto; position: relative; }
+  .settings-btn { position: absolute; top: 10px; left: 10px; width: 40px; height: 40px; border-radius: 50%; background: rgba(0,0,0,.35); border: 2px solid rgba(255,255,255,.2); color: #fff; font-size: 20px; cursor: pointer; z-index: 30; display: flex; align-items: center; justify-content: center; }
+  .settings-panel { position: absolute; top: 60px; left: 10px; background: rgba(15,26,46,.97); border: 2px solid #00d2ff; border-radius: 12px; padding: 8px; width: 220px; z-index: 31; display: none; }
+  .settings-panel.show { display: block; }
+  .setting-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 6px; font-size: 13px; }
+  .toggle { width: 44px; height: 24px; border-radius: 12px; background: #333; position: relative; cursor: pointer; transition: background .2s; flex-shrink: 0; }
+  .toggle.on { background: #00d2ff; }
+  .toggle::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: left .2s; }
+  .toggle.on::after { left: 23px; }
+  .status { font-size: 20px; font-weight: 700; margin-bottom: 12px; min-height: 28px; text-align: center; }
+  .status.win { color: #ffd700; }
+  .status.lose { color: #ff6b6b; }
+  .status.draw { color: #8ab; }
+  .board { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 8px; width: 100%; max-width: 320px; aspect-ratio: 1 / 1; }
+  .cell { background: rgba(255,255,255,.08); border: 2px solid rgba(255,255,255,.15); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 56px; font-weight: 800; cursor: pointer; transition: background .15s, border-color .15s; color: #fff; width: 100%; height: 100%; }
+  .cell.x { color: #ff6b6b; }
+  .cell.o { color: #4ecdc4; }
+  .cell.win { background: rgba(255,215,0,.25); border-color: #ffd700; }
+  .cell:disabled { cursor: not-allowed; }
+  .score { display: flex; gap: 16px; margin-top: 10px; font-size: 13px; color: #cde; }
+  .score b { color: #ffd700; font-size: 17px; }
+  .modes { display: flex; gap: 6px; margin-top: 10px; width: 100%; max-width: 320px; flex-wrap: wrap; justify-content: center; }
+  .mode-btn { flex: 1 1 45%; padding: 8px 6px; border-radius: 10px; border: 2px solid rgba(255,255,255,.15); background: rgba(255,255,255,.08); color: #cde; font-size: 11px; font-weight: 700; cursor: pointer; }
+  .mode-btn.active { border-color: #ffd700; color: #ffd700; background: rgba(255,215,0,.12); }
+  .controls { display: flex; gap: 10px; margin-top: 10px; width: 100%; max-width: 320px; }
+  .btn { flex: 1; padding: 12px; border-radius: 12px; border: none; font-size: 14px; font-weight: 700; cursor: pointer; }
+  .btn.primary { background: linear-gradient(135deg, #00d2ff, #3a7bd5); color: #fff; }
+  .btn.grey { background: rgba(255,255,255,.1); color: #fff; }
+  .privacy-link { margin-top: 8px; font-size: 10px; color: rgba(255,255,255,.4); text-decoration: underline; cursor: pointer; text-align: center; }
+  .privacy-modal { position: fixed; inset: 0; background: rgba(0,0,0,.9); display: none; align-items: center; justify-content: center; z-index: 1200; padding: 20px; }
+  .privacy-modal.show { display: flex; }
+  .privacy-box { background: #0f1a2e; border: 2px solid #00d2ff; border-radius: 16px; padding: 20px; max-width: 420px; width: 100%; max-height: 80vh; overflow-y: auto; }
+  .privacy-box h2 { font-size: 18px; color: #ffd700; margin-bottom: 12px; text-align: center; }
+  .privacy-box p { font-size: 13px; color: #ccc; line-height: 1.5; margin-bottom: 10px; }
+  .privacy-box a { color: #ffd700; word-break: break-all; }
+  .privacy-box .btn { margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="splash" id="splash">
+  <div class="splash-logo">❌⭕</div>
+  <div class="splash-title">Крестики-нолики</div>
+  <div class="splash-sub">Классика на двоих и против бота</div>
+</div>
+<div id="app">
+  <div class="game">
+    <button class="settings-btn" id="settingsBtn">⚙️</button>
+    <div class="settings-panel" id="settingsPanel">
+      <div class="setting-row"><span>🔊 Звук</span><div class="toggle on" id="toggleSound"></div></div>
+      <div class="setting-row"><span>📳 Вибрация</span><div class="toggle on" id="toggleVibro"></div></div>
+      <div class="setting-row"><span>🎵 Музыка</span><div class="toggle" id="toggleMusic"></div></div>
+      <div class="setting-row"><span>📄 Политика</span><button class="btn grey" id="privacyBtnSettings" style="padding:4px 8px;font-size:11px;flex:0 0 auto;width:auto">Открыть</button></div>
+    </div>
+    <div class="status" id="status">Твой ход (✕)</div>
+    <div class="board" id="board">
+      <button class="cell" data-i="0"></button>
+      <button class="cell" data-i="1"></button>
+      <button class="cell" data-i="2"></button>
+      <button class="cell" data-i="3"></button>
+      <button class="cell" data-i="4"></button>
+      <button class="cell" data-i="5"></button>
+      <button class="cell" data-i="6"></button>
+      <button class="cell" data-i="7"></button>
+      <button class="cell" data-i="8"></button>
+    </div>
+    <div class="score">
+      <div>✕: <b id="scoreX">0</b></div>
+      <div>○: <b id="scoreO">0</b></div>
+      <div>Ничьи: <b id="scoreD">0</b></div>
+    </div>
+    <div class="modes">
+      <button class="mode-btn active" data-mode="friend">👥 С другом</button>
+      <button class="mode-btn" data-mode="easy">🤖 Лёгкий бот</button>
+      <button class="mode-btn" data-mode="normal">🤖 Нормальный</button>
+      <button class="mode-btn" data-mode="hard">🤖 Сложный</button>
+    </div>
+    <div class="controls">
+      <button class="btn primary" id="restart">🔄 Заново</button>
+      <button class="btn grey" id="resetScore">🗑️ Сброс счёта</button>
+    </div>
+    <div class="privacy-link" id="privacyLink">Политика конфиденциальности</div>
+  </div>
+</div>
+<div class="privacy-modal" id="privacyModal">
+  <div class="privacy-box">
+    <h2>📄 Политика конфиденциальности</h2>
+    <p>Приложение «Крестики-нолики» не собирает, не хранит и не передаёт персональные данные.</p>
+    <p>Игровой прогресс и настройки сохраняются только на вашем устройстве через localStorage.</p>
+    <p>Полная версия политики: <a href="https://t20393517-creator.github.io/privacy-tictactoe/privacy.html" target="_blank">t20393517-creator.github.io/privacy-tictactoe/privacy.html</a></p>
+    <p>Контакты: <b>t20393517@gmail.com</b></p>
+    <button class="btn grey" id="privacyClose">Закрыть</button>
+  </div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const cells = Array.from(document.querySelectorAll('.cell'));
+const WIN_LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+let board = Array(9).fill('');
+let current = 'X';
+let gameOver = false;
+let mode = 'friend';
+let score = { x: 0, o: 0, d: 0 };
+let settings = { sound: true, vibro: true, music: false };
+try { const s = localStorage.getItem('tttScore4'); if (s) score = JSON.parse(s); } catch(e) {}
+try { const st = localStorage.getItem('tttSettings4'); if (st) settings = Object.assign(settings, JSON.parse(st)); } catch(e) {}
+let audioCtx = null;
+function initAudio() { if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+function playSound(freq = 600, dur = 0.08) {
+  if (!settings.sound) return;
+  try {
+    initAudio();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = 'sine'; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.1, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + dur);
+  } catch(e) {}
+}
+function vibrate(ms = 15) { if (settings.vibro && navigator.vibrate) navigator.vibrate(ms); }
+let musicInterval = null;
+let musicStep = 0;
+const melodyChords = [[261.63, 329.63, 392.00],[220.00, 261.63, 329.63],[174.61, 220.00, 261.63],[196.00, 246.94, 293.66]];
+function playNote(freq, delay, dur) {
+  try {
+    const t = audioCtx.currentTime + delay;
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = 'sine'; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.05, t + 0.04);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(t); o.stop(t + dur + 0.05);
+  } catch(e) {}
+}
+function startMusic() {
+  if (musicInterval) return;
+  initAudio(); musicStep = 0;
+  musicInterval = setInterval(() => {
+    if (!settings.music) return;
+    try {
+      const chord = melodyChords[Math.floor(musicStep / 4) % melodyChords.length];
+      const noteIdx = musicStep % 4;
+      const freq = chord[noteIdx % chord.length];
+      playNote(freq, 0, 0.9);
+      if (noteIdx === 0) playNote(freq * 2, 0.21, 0.6);
+      musicStep++;
+    } catch(e) {}
+  }, 420);
+}
+function stopMusic() { if (musicInterval) { clearInterval(musicInterval); musicInterval = null; } }
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stopMusic();
+  else if (settings.music) startMusic();
+});
+window.addEventListener('pagehide', stopMusic);
+window.addEventListener('beforeunload', stopMusic);
+function updateScore() { $('scoreX').textContent = score.x; $('scoreO').textContent = score.o; $('scoreD').textContent = score.d; }
+function setStatus(text, cls = '') { const s = $('status'); s.textContent = text; s.className = 'status ' + cls; }
+function renderBoard() {
+  cells.forEach((c, i) => {
+    c.textContent = board[i];
+    c.className = 'cell' + (board[i] === 'X' ? ' x' : board[i] === 'O' ? ' o' : '');
+    c.disabled = gameOver || board[i] !== '';
+  });
+}
+function checkWinner() {
+  for (const [a,b,c] of WIN_LINES) if (board[a] && board[a] === board[b] && board[a] === board[c]) return { winner: board[a], line: [a,b,c] };
+  if (board.every(c => c !== '')) return { winner: 'draw' };
+  return null;
+}
+function highlight(line) { if (!line) return; line.forEach(i => cells[i].classList.add('win')); }
+function endGame(result) {
+  gameOver = true;
+  if (result.winner === 'X') { score.x++; setStatus('🏆 Победа ✕!', 'win'); highlight(result.line); }
+  else if (result.winner === 'O') { score.o++; setStatus('🏆 Победа ○!', 'win'); highlight(result.line); }
+  else { score.d++; setStatus('🤝 Ничья', 'draw'); }
+  updateScore();
+  try { localStorage.setItem('tttScore4', JSON.stringify(score)); } catch(e) {}
+  renderBoard();
+  playSound(800, 0.15);
+}
+function makeMove(i, player) {
+  board[i] = player;
+  renderBoard();
+  playSound(player === 'X' ? 500 : 600, 0.08);
+  vibrate();
+  const res = checkWinner();
+  if (res) { endGame(res); return true; }
+  return false;
+}
+function nextTurn() {
+  if (gameOver) return;
+  if (mode === 'friend') {
+    current = current === 'X' ? 'O' : 'X';
+    setStatus(`Ход: ${current === 'X' ? '✕' : '○'}`);
+  } else {
+    if (current === 'X') { current = 'O'; setStatus('Ход бота...'); setTimeout(botMove, 400); }
+    else { current = 'X'; setStatus('Твой ход (✕)'); }
+  }
+}
+function playerMove(i) {
+  if (gameOver || board[i] !== '') return;
+  if (mode !== 'friend' && current !== 'X') return;
+  if (makeMove(i, current)) return;
+  nextTurn();
+}
+function botMove() {
+  if (gameOver) return;
+  const empty = board.map((v, i) => v === '' ? i : -1).filter(i => i >= 0);
+  if (!empty.length) return;
+  let move;
+  if (mode === 'easy') move = empty[Math.floor(Math.random() * empty.length)];
+  else if (mode === 'normal') move = Math.random() < 0.7 ? findBestMove() : empty[Math.floor(Math.random() * empty.length)];
+  else move = findBestMove();
+  if (makeMove(move, 'O')) return;
+  current = 'X';
+  setStatus('Твой ход (✕)');
+}
+function findBestMove() {
+  let best = -Infinity, move = null;
+  for (let i = 0; i < 9; i++) {
+    if (board[i] === '') {
+      board[i] = 'O';
+      const s = minimax(board, 0, false);
+      board[i] = '';
+      if (s > best) { best = s; move = i; }
+    }
+  }
+  return move;
+}
+function minimax(b, depth, isMax) {
+  const res = checkForMinimax(b);
+  if (res === 'O') return 10 - depth;
+  if (res === 'X') return depth - 10;
+  if (res === 'draw') return 0;
+  if (isMax) {
+    let best = -Infinity;
+    for (let i = 0; i < 9; i++) if (b[i] === '') { b[i] = 'O'; best = Math.max(best, minimax(b, depth + 1, false)); b[i] = ''; }
+    return best;
+  } else {
+    let best = Infinity;
+    for (let i = 0; i < 9; i++) if (b[i] === '') { b[i] = 'X'; best = Math.min(best, minimax(b, depth + 1, true)); b[i] = ''; }
+    return best;
+  }
+}
+function checkForMinimax(b) {
+  for (const [a,c,d] of WIN_LINES) if (b[a] && b[a] === b[c] && b[a] === b[d]) return b[a];
+  if (b.every(v => v !== '')) return 'draw';
+  return null;
+}
+function startNewGame() {
+  board = Array(9).fill(''); current = 'X'; gameOver = false;
+  setStatus(mode === 'friend' ? 'Ход: ✕' : 'Твой ход (✕)');
+  renderBoard();
+}
+document.querySelectorAll('.cell').forEach(c => c.addEventListener('click', () => playerMove(parseInt(c.dataset.i))));
+document.querySelectorAll('.mode-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    mode = btn.dataset.mode;
+    startNewGame();
+  });
+});
+$('restart').onclick = startNewGame;
+$('resetScore').onclick = () => { score = { x:0, o:0, d:0 }; updateScore(); try { localStorage.setItem('tttScore4', JSON.stringify(score)); } catch(e) {} };
+$('settingsBtn').onclick = () => $('settingsPanel').classList.toggle('show');
+function updateSettingsUI() {
+  $('toggleSound').classList.toggle('on', settings.sound);
+  $('toggleVibro').classList.toggle('on', settings.vibro);
+  $('toggleMusic').classList.toggle('on', settings.music);
+}
+function saveSettings() { try { localStorage.setItem('tttSettings4', JSON.stringify(settings)); } catch(e) {} }
+$('toggleSound').onclick = () => { settings.sound = !settings.sound; updateSettingsUI(); saveSettings(); };
+$('toggleVibro').onclick = () => { settings.vibro = !settings.vibro; updateSettingsUI(); saveSettings(); };
+$('toggleMusic').onclick = () => {
+  settings.music = !settings.music;
+  updateSettingsUI(); saveSettings();
+  if (settings.music) startMusic(); else stopMusic();
+};
+$('privacyBtnSettings').onclick = () => { $('privacyModal').classList.add('show'); $('settingsPanel').classList.remove('show'); };
+$('privacyLink').onclick = () => $('privacyModal').classList.add('show');
+$('privacyClose').onclick = () => $('privacyModal').classList.remove('show');
+updateScore();
+updateSettingsUI();
+startNewGame();
+if (settings.music) startMusic();
+setTimeout(() => {
+  const sp = $('splash');
+  sp.classList.add('hide');
+  setTimeout(() => sp.style.display = 'none', 600);
+}, 2000);
+</script>
+</body>
+</html>
